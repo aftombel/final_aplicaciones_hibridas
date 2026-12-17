@@ -1,0 +1,1357 @@
+﻿
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\controllers\projectController.js ====================
+
+const mongoose = require('mongoose');
+const projectService = require('../services/projectService');
+const teamService = require('../services/teamService');
+
+const validStatuses = ['Pendiente', 'En curso', 'Cerrado'];
+
+exports.getProjects = async (req, res) => {
+    try {
+        const { status, teamId } = req.query;
+        const projects = await projectService.getAllProjects({ status, teamId });
+
+        return res.status(200).json({
+            msg: 'Listado de proyectos',
+            data: projects
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.getProjectById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de proyecto invalido' });
+        }
+
+        const project = await projectService.getProjectById(id);
+        if (!project) {
+            return res.status(404).json({ msg: 'Proyecto no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Detalle del proyecto',
+            data: project
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.create = async (req, res) => {
+    try {
+        const { name, description, projectStatus, startDate, endDate, teamId } = req.body;
+
+        if (!name || !name.trim() || !description || !description.trim()) {
+            return res.status(400).json({
+                msg: 'El nombre y la descripcion del proyecto son obligatorios'
+            });
+        }
+
+        if (projectStatus && !validStatuses.includes(projectStatus)) {
+            return res.status(400).json({
+                msg: 'Estado invalido. Valores permitidos: Pendiente, En curso, Cerrado'
+            });
+        }
+
+        if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
+            return res.status(400).json({
+                msg: 'La fecha de fin no puede ser anterior a la fecha de inicio'
+            });
+        }
+
+        let validTeamId = null;
+        if (teamId) {
+            if (!mongoose.Types.ObjectId.isValid(teamId)) {
+                return res.status(400).json({ msg: 'ID de equipo invalido' });
+            }
+            const existeEquipo = await teamService.getTeamById(teamId);
+            if (!existeEquipo) {
+                return res.status(404).json({ msg: 'El equipo seleccionado no existe' });
+            }
+            validTeamId = teamId;
+        }
+
+        const project = await projectService.createProject({
+            name: name.trim(),
+            description: description.trim(),
+            projectStatus: projectStatus || 'Pendiente',
+            startDate: startDate || Date.now(),
+            endDate: endDate || null,
+            teamId: validTeamId,
+            createdBy: req.userId
+        });
+
+        return res.status(201).json({
+            msg: 'Proyecto creado',
+            data: project
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.update = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, description, projectStatus, startDate, endDate, teamId } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de proyecto invalido' });
+        }
+
+        const fields = {};
+        if (name !== undefined) {
+            if (!name.trim()) {
+                return res.status(400).json({ msg: 'El nombre del proyecto no puede estar vacio' });
+            }
+            fields.name = name.trim();
+        }
+
+        if (description !== undefined) {
+            if (!description.trim()) {
+                return res.status(400).json({ msg: 'La descripcion no puede estar vacia' });
+            }
+            fields.description = description.trim();
+        }
+
+        if (projectStatus !== undefined) {
+            if (!validStatuses.includes(projectStatus)) {
+                return res.status(400).json({
+                    msg: 'Estado invalido. Valores permitidos: Pendiente, En curso, Cerrado'
+                });
+            }
+            fields.projectStatus = projectStatus;
+        }
+
+        if (startDate !== undefined) {
+            fields.startDate = startDate || Date.now();
+        }
+
+        if (endDate !== undefined) {
+            fields.endDate = endDate || null;
+        }
+
+        if (fields.startDate && fields.endDate && new Date(fields.endDate) < new Date(fields.startDate)) {
+            return res.status(400).json({
+                msg: 'La fecha de fin no puede ser anterior a la fecha de inicio'
+            });
+        }
+
+        if (teamId !== undefined) {
+            if (teamId === '' || teamId === null) {
+                fields.teamId = null;
+            } else {
+                if (!mongoose.Types.ObjectId.isValid(teamId)) {
+                    return res.status(400).json({ msg: 'ID de equipo invalido' });
+                }
+                fields.teamId = teamId;
+            }
+        }
+
+        const actualizado = await projectService.updateProject(id, fields);
+        if (!actualizado) {
+            return res.status(404).json({ msg: 'Proyecto no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Proyecto actualizado',
+            data: actualizado
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.delete = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de proyecto invalido' });
+        }
+
+        const eliminado = await projectService.deleteProject(id);
+        if (!eliminado) {
+            return res.status(404).json({ msg: 'Proyecto no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Proyecto y sus tareas eliminados'
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\controllers\taskController.js ====================
+
+const mongoose = require('mongoose');
+const taskService = require('../services/taskService');
+const projectService = require('../services/projectService');
+
+const validStatuses = ['Pendiente', 'En curso', 'Cerrado'];
+
+exports.getTasks = async (req, res) => {
+    try {
+        const { projectId, status } = req.query;
+        if (projectId && !mongoose.Types.ObjectId.isValid(projectId)) {
+            return res.status(400).json({ msg: 'ID de proyecto invalido' });
+        }
+
+        const tasks = await taskService.getAllTasks({ projectId, status });
+        return res.status(200).json({
+            msg: 'Listado de tareas',
+            data: tasks
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.getTasksByProjectId = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de proyecto invalido' });
+        }
+
+        const tasks = await taskService.getTasksByProjectId(id);
+        return res.status(200).json({
+            msg: 'Tareas del proyecto',
+            data: tasks
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.getTaskById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de tarea invalido' });
+        }
+
+        const task = await taskService.getTaskById(id);
+        if (!task) {
+            return res.status(404).json({ msg: 'Tarea no encontrada' });
+        }
+
+        return res.status(200).json({
+            msg: 'Detalle de tarea',
+            data: task
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.create = async (req, res) => {
+    try {
+        const { title, description, taskStatus, startDate, endDate, projectId } = req.body;
+
+        if (!title || !title.trim() || !description || !description.trim() || !projectId) {
+            return res.status(400).json({
+                msg: 'Titulo, descripcion y proyecto son obligatorios'
+            });
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(projectId)) {
+            return res.status(400).json({ msg: 'ID de proyecto invalido' });
+        }
+
+        // Verifico que exista el proyecto al que pertenece la tarea
+        const project = await projectService.getProjectById(projectId);
+        if (!project) {
+            return res.status(404).json({ msg: 'El proyecto indicado no existe' });
+        }
+
+        if (taskStatus && !validStatuses.includes(taskStatus)) {
+            return res.status(400).json({
+                msg: 'Estado invalido. Valores permitidos: Pendiente, En curso, Cerrado'
+            });
+        }
+
+        if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
+            return res.status(400).json({
+                msg: 'La fecha de fin no puede ser anterior a la fecha de inicio'
+            });
+        }
+
+        const task = await taskService.createTask({
+            title: title.trim(),
+            description: description.trim(),
+            taskStatus: taskStatus || 'Pendiente',
+            startDate: startDate || Date.now(),
+            endDate: endDate || null,
+            projectId,
+            createdBy: req.userId
+        });
+
+        return res.status(201).json({
+            msg: 'Tarea creada',
+            data: task
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.update = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { title, description, taskStatus, startDate, endDate } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de tarea invalido' });
+        }
+
+        const fields = {};
+        if (title !== undefined) {
+            if (!title.trim()) {
+                return res.status(400).json({ msg: 'El titulo no puede estar vacio' });
+            }
+            fields.title = title.trim();
+        }
+
+        if (description !== undefined) {
+            if (!description.trim()) {
+                return res.status(400).json({ msg: 'La descripcion no puede estar vacia' });
+            }
+            fields.description = description.trim();
+        }
+
+        if (taskStatus !== undefined) {
+            if (!validStatuses.includes(taskStatus)) {
+                return res.status(400).json({
+                    msg: 'Estado invalido. Valores permitidos: Pendiente, En curso, Cerrado'
+                });
+            }
+            fields.taskStatus = taskStatus;
+        }
+
+        if (startDate !== undefined) {
+            fields.startDate = startDate || Date.now();
+        }
+
+        if (endDate !== undefined) {
+            fields.endDate = endDate || null;
+        }
+
+        if (fields.startDate && fields.endDate && new Date(fields.endDate) < new Date(fields.startDate)) {
+            return res.status(400).json({
+                msg: 'La fecha de fin no puede ser anterior a la fecha de inicio'
+            });
+        }
+
+        const actualizada = await taskService.updateTask(id, fields);
+        if (!actualizada) {
+            return res.status(404).json({ msg: 'Tarea no encontrada' });
+        }
+
+        return res.status(200).json({
+            msg: 'Tarea actualizada',
+            data: actualizada
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.delete = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de tarea invalido' });
+        }
+
+        const eliminada = await taskService.deleteTask(id);
+        if (!eliminada) {
+            return res.status(404).json({ msg: 'Tarea no encontrada' });
+        }
+
+        return res.status(200).json({
+            msg: 'Tarea eliminada'
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\controllers\teamController.js ====================
+
+const mongoose = require('mongoose');
+const teamService = require('../services/teamService');
+
+exports.getTeams = async (req, res) => {
+    try {
+        const teams = await teamService.getAllTeams();
+        return res.status(200).json({
+            msg: 'Listado de equipos',
+            data: teams
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.getTeamById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de equipo invalido' });
+        }
+
+        const team = await teamService.getTeamById(id);
+        if (!team) {
+            return res.status(404).json({ msg: 'Equipo no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Detalle del equipo',
+            data: team
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.create = async (req, res) => {
+    try {
+        const { teamName, description, teamMembers } = req.body;
+
+        if (!teamName || !teamName.trim()) {
+            return res.status(400).json({
+                msg: 'El nombre del equipo es obligatorio'
+            });
+        }
+
+        // Valido que los IDs de miembros sean validos si se enviaron
+        const membersList = Array.isArray(teamMembers) ? teamMembers : [];
+        for (const memberId of membersList) {
+            if (!mongoose.Types.ObjectId.isValid(memberId)) {
+                return res.status(400).json({
+                    msg: 'Uno de los miembros seleccionados tiene un ID invalido'
+                });
+            }
+        }
+
+        const team = await teamService.createTeam({
+            teamName: teamName.trim(),
+            description: description ? description.trim() : '',
+            teamMembers: membersList,
+            createdBy: req.userId
+        });
+
+        return res.status(201).json({
+            msg: 'Equipo creado',
+            data: team
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.update = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { teamName, description, teamMembers } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de equipo invalido' });
+        }
+
+        const fields = {};
+        if (teamName !== undefined) {
+            if (!teamName.trim()) {
+                return res.status(400).json({ msg: 'El nombre del equipo no puede estar vacio' });
+            }
+            fields.teamName = teamName.trim();
+        }
+
+        if (description !== undefined) {
+            fields.description = description.trim();
+        }
+
+        if (teamMembers !== undefined) {
+            if (!Array.isArray(teamMembers)) {
+                return res.status(400).json({ msg: 'teamMembers debe ser un listado de usuarios' });
+            }
+            for (const memberId of teamMembers) {
+                if (!mongoose.Types.ObjectId.isValid(memberId)) {
+                    return res.status(400).json({ msg: 'ID de miembro invalido' });
+                }
+            }
+            fields.teamMembers = teamMembers;
+        }
+
+        const actualizado = await teamService.updateTeam(id, fields);
+        if (!actualizado) {
+            return res.status(404).json({ msg: 'Equipo no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Equipo actualizado',
+            data: actualizado
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+exports.delete = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de equipo invalido' });
+        }
+
+        const eliminado = await teamService.deleteTeam(id);
+        if (!eliminado) {
+            return res.status(404).json({ msg: 'Equipo no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Equipo eliminado'
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\controllers\userController.js ====================
+
+const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcrypt');
+const userService = require('../services/userService');
+
+const salt = 10;
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Listado de todos los usuarios
+exports.users = async (req, res) => {
+    try {
+        const usuarios = await userService.getAllUsers();
+        return res.status(200).json({
+            msg: 'Listado de usuarios',
+            data: usuarios
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+// Detalle de un usuario por ID
+exports.userById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de usuario invalido' });
+        }
+
+        const usuario = await userService.getUserById(id);
+        if (!usuario) {
+            return res.status(404).json({ msg: 'Usuario no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Detalle de usuario',
+            data: usuario
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+// Autenticacion (Login)
+exports.authentication = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        if (!email || !password) {
+            return res.status(400).json({
+                msg: 'Debes ingresar email y contraseÃ±a'
+            });
+        }
+
+        const usuario = await userService.getUserByEmail(email);
+        if (!usuario) {
+            return res.status(401).json({
+                msg: 'Email o contraseÃ±a incorrectos'
+            });
+        }
+
+        const validPass = await bcrypt.compare(password, usuario.password);
+        if (!validPass) {
+            return res.status(401).json({
+                msg: 'Email o contraseÃ±a incorrectos'
+            });
+        }
+
+        // Genero el token con el ID del usuario
+        const token = jwt.sign(
+            { userId: usuario._id, email: usuario.email },
+            process.env.JWT_SECRET,
+            { expiresIn: '4h' }
+        );
+
+        return res.status(200).json({
+            msg: 'Autenticacion correcta',
+            token,
+            user: {
+                _id: usuario._id,
+                name: usuario.name,
+                email: usuario.email,
+                role: usuario.role
+            }
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+// Registro de nuevo usuario
+exports.create = async (req, res) => {
+    try {
+        const { name, email, password, role } = req.body;
+
+        if (!name || !name.trim() || !email || !password || !role || !role.trim()) {
+            return res.status(400).json({
+                msg: 'Debes completar los campos Nombre, Email, ContraseÃ±a y Rol'
+            });
+        }
+
+        if (!emailRegex.test(email.trim())) {
+            return res.status(400).json({
+                msg: 'El formato del email no es valido'
+            });
+        }
+
+        if (password.length < 6) {
+            return res.status(400).json({
+                msg: 'La contraseÃ±a debe tener al menos 6 caracteres'
+            });
+        }
+
+        // Verifico si el email ya existe en la BD
+        const existe = await userService.getUserByEmail(email);
+        if (existe) {
+            return res.status(400).json({
+                msg: 'Ya existe un usuario registrado con ese email'
+            });
+        }
+
+        // Creo el hash de la contraseÃ±a
+        const passHash = await bcrypt.hash(password, salt);
+
+        const userNew = await userService.createUser({
+            name: name.trim(),
+            email: email.toLowerCase().trim(),
+            password: passHash,
+            role: role.trim()
+        });
+
+        return res.status(201).json({
+            msg: 'Usuario registrado correctamente',
+            data: {
+                _id: userNew._id,
+                name: userNew.name,
+                email: userNew.email,
+                role: userNew.role
+            }
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+// Actualizar usuario
+exports.update = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, role, password } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de usuario invalido' });
+        }
+
+        // Solo el dueÃ±o de la cuenta puede modificarla
+        if (req.userId !== id) {
+            return res.status(403).json({ msg: 'No tenes permiso para modificar otra cuenta' });
+        }
+
+        const fields = {};
+        if (name && name.trim()) {
+            fields.name = name.trim();
+        }
+        if (role && role.trim()) {
+            fields.role = role.trim();
+        }
+        if (password) {
+            if (password.length < 6) {
+                return res.status(400).json({
+                    msg: 'La contraseÃ±a debe tener al menos 6 caracteres'
+                });
+            }
+            fields.password = await bcrypt.hash(password, salt);
+        }
+
+        if (Object.keys(fields).length === 0) {
+            return res.status(400).json({
+                msg: 'No se enviaron datos para actualizar'
+            });
+        }
+
+        const actualizado = await userService.updateUser(id, fields);
+        if (!actualizado) {
+            return res.status(404).json({ msg: 'Usuario no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Usuario actualizado',
+            data: actualizado
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+// Eliminar usuario
+exports.delete = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ msg: 'ID de usuario invalido' });
+        }
+
+        // Solo el dueÃ±o de la cuenta puede eliminarla
+        if (req.userId !== id) {
+            return res.status(403).json({ msg: 'No tenes permiso para eliminar otra cuenta' });
+        }
+
+        const eliminado = await userService.deleteUser(id);
+        if (!eliminado) {
+            return res.status(404).json({ msg: 'Usuario no encontrado' });
+        }
+
+        return res.status(200).json({
+            msg: 'Usuario eliminado'
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: 'Error en el servidor' });
+    }
+};
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\middlewares\authMiddleware.js ====================
+
+const jwt = require('jsonwebtoken');
+
+function validarToken(req, res, next) {
+    // Los datos del token viajan en el header
+    let token = req.headers.authorization;
+
+    // Chequeamos si se paso el token
+    if (!token) {
+        return res.status(401).json({
+            msg: 'No se paso el token'
+        });
+    }
+
+    // Separamos el prefijo Bearer del token
+    const partes = token.split(' ');
+    if (partes.length === 2 && partes[0] === 'Bearer') {
+        token = partes[1];
+    }
+
+    jwt.verify(token, process.env.JWT_SECRET, (error, decoded) => {
+        if (error) {
+            return res.status(403).json({
+                msg: 'Token invalido o expirado'
+            });
+        }
+
+        // Guardo el ID del usuario logueado en la request
+        req.userId = decoded.userId;
+        next();
+    });
+}
+
+module.exports = { validarToken };
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\models\projectModel.js ====================
+
+const mongoose = require('mongoose');
+const Schema = mongoose.Schema;
+
+const projectSchema = new Schema({
+    name: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    description: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    projectStatus: {
+        type: String,
+        enum: ['Pendiente', 'En curso', 'Cerrado'],
+        default: 'Pendiente'
+    },
+    startDate: {
+        type: Date,
+        default: Date.now
+    },
+    endDate: {
+        type: Date,
+        default: null
+    },
+    teamId: {
+        type: Schema.Types.ObjectId,
+        ref: 'Team',
+        default: null
+    },
+    createdBy: {
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+        required: true
+    },
+    created: {
+        type: Date,
+        default: Date.now
+    }
+});
+
+const Project = mongoose.model('Project', projectSchema);
+
+module.exports = Project;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\models\taskModel.js ====================
+
+const mongoose = require('mongoose');
+const Schema = mongoose.Schema;
+
+const taskSchema = new Schema({
+    title: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    description: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    taskStatus: {
+        type: String,
+        enum: ['Pendiente', 'En curso', 'Cerrado'],
+        default: 'Pendiente'
+    },
+    startDate: {
+        type: Date,
+        default: Date.now
+    },
+    endDate: {
+        type: Date,
+        default: null
+    },
+    projectId: {
+        type: Schema.Types.ObjectId,
+        ref: 'Project',
+        required: true
+    },
+    createdBy: {
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+        required: true
+    },
+    created: {
+        type: Date,
+        default: Date.now
+    }
+});
+
+const Task = mongoose.model('Task', taskSchema);
+
+module.exports = Task;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\models\teamModel.js ====================
+
+const mongoose = require('mongoose');
+const Schema = mongoose.Schema;
+
+const teamSchema = new Schema({
+    teamName: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    description: {
+        type: String,
+        default: '',
+        trim: true
+    },
+    teamMembers: [
+        {
+            type: Schema.Types.ObjectId,
+            ref: 'User'
+        }
+    ],
+    createdBy: {
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+        required: true
+    },
+    created: {
+        type: Date,
+        default: Date.now
+    }
+});
+
+const Team = mongoose.model('Team', teamSchema);
+
+module.exports = Team;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\models\userModel.js ====================
+
+const mongoose = require('mongoose');
+const Schema = mongoose.Schema;
+
+const userSchema = new Schema({
+    name: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    email: {
+        type: String,
+        required: true,
+        unique: true,
+        lowercase: true,
+        trim: true
+    },
+    password: {
+        type: String,
+        required: true
+    },
+    role: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    created: {
+        type: Date,
+        default: Date.now
+    }
+});
+
+const User = mongoose.model('User', userSchema);
+
+module.exports = User;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\routes\index.js ====================
+
+const usersRouter = require('./usersRouter');
+const teamsRouter = require('./teamsRouter');
+const projectsRouter = require('./projectsRouter');
+const tasksRouter = require('./tasksRouter');
+
+function routerAPI(app) {
+    app.use('/api/users', usersRouter);
+    app.use('/api/teams', teamsRouter);
+    app.use('/api/projects', projectsRouter);
+    app.use('/api/tasks', tasksRouter);
+}
+
+module.exports = routerAPI;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\routes\projectsRouter.js ====================
+
+const express = require('express');
+const router = express.Router();
+const projectController = require('../controllers/projectController');
+const taskController = require('../controllers/taskController');
+const { validarToken } = require('../middlewares/authMiddleware');
+
+router.get('/', validarToken, projectController.getProjects);
+router.get('/:id', validarToken, projectController.getProjectById);
+router.get('/:id/tasks', validarToken, taskController.getTasksByProjectId);
+router.post('/', validarToken, projectController.create);
+router.put('/:id', validarToken, projectController.update);
+router.delete('/:id', validarToken, projectController.delete);
+
+module.exports = router;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\routes\tasksRouter.js ====================
+
+const express = require('express');
+const router = express.Router();
+const taskController = require('../controllers/taskController');
+const { validarToken } = require('../middlewares/authMiddleware');
+
+router.get('/', validarToken, taskController.getTasks);
+router.get('/:id', validarToken, taskController.getTaskById);
+router.post('/', validarToken, taskController.create);
+router.put('/:id', validarToken, taskController.update);
+router.delete('/:id', validarToken, taskController.delete);
+
+module.exports = router;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\routes\teamsRouter.js ====================
+
+const express = require('express');
+const router = express.Router();
+const teamController = require('../controllers/teamController');
+const { validarToken } = require('../middlewares/authMiddleware');
+
+router.get('/', validarToken, teamController.getTeams);
+router.get('/:id', validarToken, teamController.getTeamById);
+router.post('/', validarToken, teamController.create);
+router.put('/:id', validarToken, teamController.update);
+router.delete('/:id', validarToken, teamController.delete);
+
+module.exports = router;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\routes\usersRouter.js ====================
+
+const express = require('express');
+const router = express.Router();
+const userController = require('../controllers/userController');
+const { validarToken } = require('../middlewares/authMiddleware');
+
+// Rutas publicas para registro y login
+router.post('/register', userController.create);
+router.post('/login', userController.authentication);
+
+// Rutas protegidas con JWT
+router.get('/', validarToken, userController.users);
+router.get('/:id', validarToken, userController.userById);
+router.put('/:id', validarToken, userController.update);
+router.delete('/:id', validarToken, userController.delete);
+
+module.exports = router;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\services\projectService.js ====================
+
+const projectModel = require('../models/projectModel');
+const taskModel = require('../models/taskModel');
+
+async function getAllProjects(filters = {}) {
+    const query = {};
+    if (filters.status) {
+        query.projectStatus = filters.status;
+    }
+    if (filters.teamId) {
+        query.teamId = filters.teamId;
+    }
+
+    return await projectModel
+        .find(query)
+        .populate('teamId', 'teamName teamMembers')
+        .populate('createdBy', 'name email')
+        .sort({ created: -1 });
+}
+
+async function getProjectById(id) {
+    return await projectModel
+        .findById(id)
+        .populate({
+            path: 'teamId',
+            select: 'teamName description teamMembers',
+            populate: { path: 'teamMembers', select: 'name email role' }
+        })
+        .populate('createdBy', 'name email');
+}
+
+async function createProject(data) {
+    const project = new projectModel(data);
+    await project.save();
+    return await getProjectById(project._id);
+}
+
+async function updateProject(id, fields) {
+    return await projectModel
+        .findByIdAndUpdate(id, { $set: fields }, { new: true, runValidators: true })
+        .populate('teamId', 'teamName teamMembers')
+        .populate('createdBy', 'name email');
+}
+
+async function deleteProject(id) {
+    const deleted = await projectModel.findByIdAndDelete(id);
+    if (deleted) {
+        // Elimino tambien las tareas asociadas al proyecto
+        await taskModel.deleteMany({ projectId: id });
+    }
+    return deleted;
+}
+
+module.exports = {
+    getAllProjects,
+    getProjectById,
+    createProject,
+    updateProject,
+    deleteProject
+};
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\services\taskService.js ====================
+
+const taskModel = require('../models/taskModel');
+
+async function getAllTasks(filters = {}) {
+    const query = {};
+    if (filters.projectId) {
+        query.projectId = filters.projectId;
+    }
+    if (filters.status) {
+        query.taskStatus = filters.status;
+    }
+
+    return await taskModel
+        .find(query)
+        .populate('projectId', 'name projectStatus')
+        .populate('createdBy', 'name email')
+        .sort({ created: -1 });
+}
+
+async function getTasksByProjectId(projectId) {
+    return await taskModel
+        .find({ projectId })
+        .populate('createdBy', 'name email')
+        .sort({ created: -1 });
+}
+
+async function getTaskById(id) {
+    return await taskModel
+        .findById(id)
+        .populate('projectId', 'name projectStatus')
+        .populate('createdBy', 'name email');
+}
+
+async function createTask(data) {
+    const task = new taskModel(data);
+    await task.save();
+    return await getTaskById(task._id);
+}
+
+async function updateTask(id, fields) {
+    return await taskModel
+        .findByIdAndUpdate(id, { $set: fields }, { new: true, runValidators: true })
+        .populate('projectId', 'name projectStatus')
+        .populate('createdBy', 'name email');
+}
+
+async function deleteTask(id) {
+    return await taskModel.findByIdAndDelete(id);
+}
+
+module.exports = {
+    getAllTasks,
+    getTasksByProjectId,
+    getTaskById,
+    createTask,
+    updateTask,
+    deleteTask
+};
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\services\teamService.js ====================
+
+const teamModel = require('../models/teamModel');
+const projectModel = require('../models/projectModel');
+
+async function getAllTeams() {
+    return await teamModel
+        .find({})
+        .populate('teamMembers', 'name email role')
+        .populate('createdBy', 'name email')
+        .sort({ created: -1 });
+}
+
+async function getTeamById(id) {
+    return await teamModel
+        .findById(id)
+        .populate('teamMembers', 'name email role')
+        .populate('createdBy', 'name email');
+}
+
+async function createTeam(data) {
+    const team = new teamModel(data);
+    await team.save();
+    return await getTeamById(team._id);
+}
+
+async function updateTeam(id, fields) {
+    return await teamModel
+        .findByIdAndUpdate(id, { $set: fields }, { new: true, runValidators: true })
+        .populate('teamMembers', 'name email role')
+        .populate('createdBy', 'name email');
+}
+
+async function deleteTeam(id) {
+    const deleted = await teamModel.findByIdAndDelete(id);
+    if (deleted) {
+        // Desvinculo el equipo de los proyectos que lo tenian asignado
+        await projectModel.updateMany({ teamId: id }, { $set: { teamId: null } });
+    }
+    return deleted;
+}
+
+module.exports = {
+    getAllTeams,
+    getTeamById,
+    createTeam,
+    updateTeam,
+    deleteTeam
+};
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\services\userService.js ====================
+
+const userModel = require('../models/userModel');
+
+// Traer todos los usuarios sin exponer la password
+async function getAllUsers() {
+    return await userModel.find({}).select('-password').sort({ created: -1 });
+}
+
+async function getUserById(id) {
+    return await userModel.findById(id).select('-password');
+}
+
+// Buscar usuario por email (incluye password para validar en el login)
+async function getUserByEmail(email) {
+    return await userModel.findOne({ email: email.toLowerCase().trim() });
+}
+
+async function createUser(data) {
+    const userNew = new userModel(data);
+    return await userNew.save();
+}
+
+async function updateUser(id, fields) {
+    return await userModel.findByIdAndUpdate(
+        id,
+        { $set: fields },
+        { new: true, runValidators: true }
+    ).select('-password');
+}
+
+async function deleteUser(id) {
+    return await userModel.findByIdAndDelete(id);
+}
+
+module.exports = {
+    getAllUsers,
+    getUserById,
+    getUserByEmail,
+    createUser,
+    updateUser,
+    deleteUser
+};
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\app.js ====================
+
+const express = require('express');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const dataBase = require('./dataBase');
+const routerAPI = require('./routes');
+
+dotenv.config();
+
+const app = express();
+const port = process.env.PORT || 3000;
+
+// Middlewares
+app.use(express.json());
+app.use(cors());
+
+// Me conecto a la BD
+dataBase.on('error', () => {
+    console.error('Problema de conexion con la base de datos');
+});
+
+dataBase.once('open', () => {
+    console.log('Conectado a la base de datos');
+});
+
+// Ruta principal
+app.get('/', (req, res) => {
+    res.send('<h1>Aplicaciones Hibridas - API REST Gestor de Proyectos</h1>');
+});
+
+// Llamo a nuestras rutas y le pasamos app
+routerAPI(app);
+
+// Manejo de rutas inexistentes
+app.use((req, res) => {
+    res.status(404).json({ msg: 'Ruta no encontrada' });
+});
+
+app.listen(port, () => {
+    console.log('Servidor en el puerto', port);
+});
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\dataBase.js ====================
+
+const mongoose = require('mongoose');
+const dotenv = require('dotenv');
+
+dotenv.config();
+
+// Conexion con la base de datos
+mongoose.connect(process.env.MONGODB_URI);
+
+module.exports = mongoose.connection;
+
+==================== [BACKEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\backend\package.json ====================
+
+{
+  "name": "gestor-proyectos-backend",
+  "version": "1.0.0",
+  "description": "API REST Gestor de Proyectos, Equipos y Tareas - Examen Final Aplicaciones Hibridas",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js"
+  },
+  "author": "Andres Tombel",
+  "license": "ISC",
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.0.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}

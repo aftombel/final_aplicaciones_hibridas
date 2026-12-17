@@ -1,0 +1,2108 @@
+﻿
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\Footer.jsx ====================
+
+function Footer() {
+    return (
+        <footer className="bg-white border-top py-3 mt-5">
+            <div className="container text-center text-muted small">
+                Aplicaciones Hibridas - Escuela Da Vinci - Sistema MERN Gestor de Proyectos
+            </div>
+        </footer>
+    );
+}
+
+export { Footer };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\Nav.jsx ====================
+
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+function Nav() {
+    const { user, isAuthenticated, logoutSession } = useAuth();
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    function handleLogout() {
+        logoutSession();
+        navigate('/login');
+    }
+
+    function linkClass(path) {
+        return location.pathname === path ? 'nav-link active fw-semibold' : 'nav-link';
+    }
+
+    return (
+        <nav className="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow-sm">
+            <div className="container">
+                <Link className="navbar-brand" to="/">
+                    Gestor de Proyectos
+                </Link>
+
+                <div className="d-flex flex-wrap align-items-center justify-content-between flex-grow-1 ms-3">
+                    {isAuthenticated ? (
+                        <>
+                            <ul className="navbar-nav me-auto flex-row gap-3">
+                                <li className="nav-item">
+                                    <Link className={linkClass('/')} to="/">Proyectos</Link>
+                                </li>
+                                <li className="nav-item">
+                                    <Link className={linkClass('/teams')} to="/teams">Equipos</Link>
+                                </li>
+                                <li className="nav-item">
+                                    <Link className={linkClass('/account')} to="/account">Mi Cuenta</Link>
+                                </li>
+                            </ul>
+
+                            <div className="d-flex align-items-center gap-3 text-light">
+                                {user && (
+                                    <span className="small">
+                                        {user.name} <span className="badge bg-secondary ms-1">{user.role}</span>
+                                    </span>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    className="btn btn-outline-light btn-sm"
+                                >
+                                    Cerrar sesion
+                                </button>
+                            </div>
+                        </>
+                    ) : (
+                        <ul className="navbar-nav ms-auto flex-row gap-3">
+                            <li className="nav-item">
+                                <Link className={linkClass('/login')} to="/login">Ingresar</Link>
+                            </li>
+                            <li className="nav-item">
+                                <Link className={linkClass('/register')} to="/register">Crear cuenta</Link>
+                            </li>
+                        </ul>
+                    )}
+                </div>
+            </div>
+        </nav>
+    );
+}
+
+export { Nav };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\PrivateRoute.jsx ====================
+
+import { Navigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+// Si el usuario no tiene token lo redirijo al login
+function PrivateRoute({ children }) {
+    const { isAuthenticated } = useAuth();
+
+    if (!isAuthenticated) {
+        return <Navigate to="/login" replace />;
+    }
+
+    return children;
+}
+
+export { PrivateRoute };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\ProjectForm.jsx ====================
+
+import { useState, useEffect } from 'react';
+
+function formatearFechaInput(fecha) {
+    if (!fecha) return '';
+    return new Date(fecha).toISOString().split('T')[0];
+}
+
+function ProjectForm({ teams, editingProject, onSave, onCancel }) {
+    const [name, setName] = useState('');
+    const [description, setDescription] = useState('');
+    const [projectStatus, setProjectStatus] = useState('Pendiente');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+    const [teamId, setTeamId] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    // Cuando selecciono un proyecto para editar cargo sus valores en los inputs
+    useEffect(() => {
+        if (editingProject) {
+            setName(editingProject.name || '');
+            setDescription(editingProject.description || '');
+            setProjectStatus(editingProject.projectStatus || 'Pendiente');
+            setStartDate(formatearFechaInput(editingProject.startDate));
+            setEndDate(formatearFechaInput(editingProject.endDate));
+            const currentTeam = editingProject.teamId
+                ? (typeof editingProject.teamId === 'object' ? editingProject.teamId._id : editingProject.teamId)
+                : '';
+            setTeamId(currentTeam || '');
+            setErrorMsg('');
+        } else {
+            limpiarCampos();
+        }
+    }, [editingProject]);
+
+    function limpiarCampos() {
+        setName('');
+        setDescription('');
+        setProjectStatus('Pendiente');
+        setStartDate(formatearFechaInput(new Date()));
+        setEndDate('');
+        setTeamId('');
+        setErrorMsg('');
+    }
+
+    async function handleSubmit(e) {
+        e.preventDefault();
+        setErrorMsg('');
+
+        if (!name.trim() || !description.trim()) {
+            setErrorMsg('Debes completar el nombre y la descripcion del proyecto');
+            return;
+        }
+
+        if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
+            setErrorMsg('La fecha de fin no puede ser menor a la fecha de inicio');
+            return;
+        }
+
+        setSaving(true);
+        try {
+            await onSave({
+                name: name.trim(),
+                description: description.trim(),
+                projectStatus,
+                startDate: startDate || undefined,
+                endDate: endDate || null,
+                teamId: teamId || null
+            });
+            if (!editingProject) {
+                limpiarCampos();
+            }
+        } catch (err) {
+            setErrorMsg(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <form onSubmit={handleSubmit} className="card p-4 mb-4">
+            <h5 className="mb-3">
+                {editingProject ? 'Editar proyecto' : 'Nuevo proyecto'}
+            </h5>
+
+            {errorMsg && (
+                <div className="alert alert-danger py-2">{errorMsg}</div>
+            )}
+
+            <div className="row g-3">
+                <div className="col-md-6">
+                    <label className="form-label">Nombre del proyecto *</label>
+                    <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Ej: RediseÃ±o Web E-commerce"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                    />
+                </div>
+
+                <div className="col-md-3">
+                    <label className="form-label">Estado</label>
+                    <select
+                        className="form-select"
+                        value={projectStatus}
+                        onChange={(e) => setProjectStatus(e.target.value)}
+                    >
+                        <option value="Pendiente">Pendiente</option>
+                        <option value="En curso">En curso</option>
+                        <option value="Cerrado">Cerrado</option>
+                    </select>
+                </div>
+
+                <div className="col-md-3">
+                    <label className="form-label">Equipo asignado</label>
+                    <select
+                        className="form-select"
+                        value={teamId}
+                        onChange={(e) => setTeamId(e.target.value)}
+                    >
+                        <option value="">Sin equipo</option>
+                        {teams.map((team) => (
+                            <option key={team._id} value={team._id}>
+                                {team.teamName}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                <div className="col-md-6">
+                    <label className="form-label">Descripcion *</label>
+                    <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Breve alcance del proyecto"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                    />
+                </div>
+
+                <div className="col-md-3">
+                    <label className="form-label">Fecha de inicio</label>
+                    <input
+                        type="date"
+                        className="form-control"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                    />
+                </div>
+
+                <div className="col-md-3">
+                    <label className="form-label">Fecha de entrega</label>
+                    <input
+                        type="date"
+                        className="form-control"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                    />
+                </div>
+            </div>
+
+            <div className="d-flex gap-2 mt-3">
+                <button type="submit" className="btn btn-primary" disabled={saving}>
+                    {saving ? 'Guardando...' : (editingProject ? 'Guardar cambios' : 'Crear proyecto')}
+                </button>
+                {editingProject && (
+                    <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={onCancel}
+                    >
+                        Cancelar
+                    </button>
+                )}
+            </div>
+        </form>
+    );
+}
+
+export { ProjectForm };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\ProjectList.jsx ====================
+
+import { Link } from 'react-router-dom';
+
+function obtenerClaseEstado(status) {
+    if (status === 'En curso') return 'badge bg-primary status-badge';
+    if (status === 'Cerrado') return 'badge bg-success status-badge';
+    return 'badge bg-warning text-dark status-badge';
+}
+
+function formatearFecha(fecha) {
+    if (!fecha) return '-';
+    return new Date(fecha).toLocaleDateString('es-AR', { timeZone: 'UTC' });
+}
+
+function ProjectList({ projects, onEdit, onDelete }) {
+    if (projects.length === 0) {
+        return (
+            <div className="card p-4 text-center text-muted">
+                No hay proyectos cargados para mostrar.
+            </div>
+        );
+    }
+
+    return (
+        <div className="card p-3">
+            <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Proyecto</th>
+                            <th>Descripcion</th>
+                            <th>Equipo</th>
+                            <th>Estado</th>
+                            <th>Entrega</th>
+                            <th className="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {projects.map((project, index) => (
+                            <tr key={project._id}>
+                                <td>{index + 1}</td>
+                                <td className="fw-semibold">{project.name}</td>
+                                <td>{project.description}</td>
+                                <td>
+                                    {project.teamId && project.teamId.teamName
+                                        ? project.teamId.teamName
+                                        : <span className="text-muted">Sin asignar</span>}
+                                </td>
+                                <td>
+                                    <span className={obtenerClaseEstado(project.projectStatus)}>
+                                        {project.projectStatus}
+                                    </span>
+                                </td>
+                                <td>{formatearFecha(project.endDate)}</td>
+                                <td className="text-end">
+                                    <div className="d-inline-flex gap-2">
+                                        <Link
+                                            to={`/project-tasks/${project._id}`}
+                                            className="btn btn-sm btn-outline-dark"
+                                        >
+                                            Tareas
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-primary"
+                                            onClick={() => onEdit(project)}
+                                        >
+                                            Editar
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-danger"
+                                            onClick={() => onDelete(project._id)}
+                                        >
+                                            Eliminar
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+export { ProjectList };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\TaskForm.jsx ====================
+
+import { useState, useEffect } from 'react';
+
+function formatearFechaInput(fecha) {
+    if (!fecha) return '';
+    return new Date(fecha).toISOString().split('T')[0];
+}
+
+function TaskForm({ editingTask, onSave, onCancel }) {
+    const [title, setTitle] = useState('');
+    const [description, setDescription] = useState('');
+    const [taskStatus, setTaskStatus] = useState('Pendiente');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (editingTask) {
+            setTitle(editingTask.title || '');
+            setDescription(editingTask.description || '');
+            setTaskStatus(editingTask.taskStatus || 'Pendiente');
+            setStartDate(formatearFechaInput(editingTask.startDate));
+            setEndDate(formatearFechaInput(editingTask.endDate));
+            setErrorMsg('');
+        } else {
+            limpiarCampos();
+        }
+    }, [editingTask]);
+
+    function limpiarCampos() {
+        setTitle('');
+        setDescription('');
+        setTaskStatus('Pendiente');
+        setStartDate(formatearFechaInput(new Date()));
+        setEndDate('');
+        setErrorMsg('');
+    }
+
+    async function handleSubmit(e) {
+        e.preventDefault();
+        setErrorMsg('');
+
+        if (!title.trim() || !description.trim()) {
+            setErrorMsg('El titulo y la descripcion de la tarea son obligatorios');
+            return;
+        }
+
+        if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
+            setErrorMsg('La fecha de fin no puede ser menor a la fecha de inicio');
+            return;
+        }
+
+        setSaving(true);
+        try {
+            await onSave({
+                title: title.trim(),
+                description: description.trim(),
+                taskStatus,
+                startDate: startDate || undefined,
+                endDate: endDate || null
+            });
+            if (!editingTask) {
+                limpiarCampos();
+            }
+        } catch (err) {
+            setErrorMsg(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <form onSubmit={handleSubmit} className="card p-4 mb-4">
+            <h5 className="mb-3">
+                {editingTask ? 'Editar tarea' : 'Agregar nueva tarea'}
+            </h5>
+
+            {errorMsg && (
+                <div className="alert alert-danger py-2">{errorMsg}</div>
+            )}
+
+            <div className="row g-3">
+                <div className="col-md-5">
+                    <label className="form-label">Titulo *</label>
+                    <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Ej: DiseÃ±ar modelo de base de datos"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                    />
+                </div>
+
+                <div className="col-md-3">
+                    <label className="form-label">Estado</label>
+                    <select
+                        className="form-select"
+                        value={taskStatus}
+                        onChange={(e) => setTaskStatus(e.target.value)}
+                    >
+                        <option value="Pendiente">Pendiente</option>
+                        <option value="En curso">En curso</option>
+                        <option value="Cerrado">Cerrado</option>
+                    </select>
+                </div>
+
+                <div className="col-md-2">
+                    <label className="form-label">Inicio</label>
+                    <input
+                        type="date"
+                        className="form-control"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                    />
+                </div>
+
+                <div className="col-md-2">
+                    <label className="form-label">Fin</label>
+                    <input
+                        type="date"
+                        className="form-control"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                    />
+                </div>
+
+                <div className="col-12">
+                    <label className="form-label">Descripcion *</label>
+                    <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Detalle de lo que hay que resolver"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                    />
+                </div>
+            </div>
+
+            <div className="d-flex gap-2 mt-3">
+                <button type="submit" className="btn btn-success" disabled={saving}>
+                    {saving ? 'Guardando...' : (editingTask ? 'Actualizar tarea' : 'Crear tarea')}
+                </button>
+                {editingTask && (
+                    <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={onCancel}
+                    >
+                        Cancelar
+                    </button>
+                )}
+            </div>
+        </form>
+    );
+}
+
+export { TaskForm };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\TaskList.jsx ====================
+
+function formatearFecha(fecha) {
+    if (!fecha) return '-';
+    return new Date(fecha).toLocaleDateString('es-AR', { timeZone: 'UTC' });
+}
+
+function TaskList({ tasks, onStatusChange, onEdit, onDelete }) {
+    if (tasks.length === 0) {
+        return (
+            <div className="card p-4 text-center text-muted">
+                Este proyecto todavia no tiene tareas cargadas.
+            </div>
+        );
+    }
+
+    return (
+        <div className="card p-3">
+            <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tarea</th>
+                            <th>Descripcion</th>
+                            <th>Estado</th>
+                            <th>Inicio</th>
+                            <th>Fin</th>
+                            <th className="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {tasks.map((task, index) => (
+                            <tr key={task._id}>
+                                <td>{index + 1}</td>
+                                <td className="fw-semibold">{task.title}</td>
+                                <td>{task.description}</td>
+                                <td style={{ minWidth: '145px' }}>
+                                    <select
+                                        className="form-select form-select-sm"
+                                        value={task.taskStatus}
+                                        onChange={(e) => onStatusChange(task._id, e.target.value)}
+                                    >
+                                        <option value="Pendiente">Pendiente</option>
+                                        <option value="En curso">En curso</option>
+                                        <option value="Cerrado">Cerrado</option>
+                                    </select>
+                                </td>
+                                <td>{formatearFecha(task.startDate)}</td>
+                                <td>{formatearFecha(task.endDate)}</td>
+                                <td className="text-end">
+                                    <div className="d-inline-flex gap-2">
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-primary"
+                                            onClick={() => onEdit(task)}
+                                        >
+                                            Editar
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-danger"
+                                            onClick={() => onDelete(task._id)}
+                                        >
+                                            Eliminar
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+export { TaskList };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\TeamForm.jsx ====================
+
+import { useState, useEffect } from 'react';
+
+function TeamForm({ users, editingTeam, onSave, onCancel }) {
+    const [teamName, setTeamName] = useState('');
+    const [description, setDescription] = useState('');
+    const [selectedMembers, setSelectedMembers] = useState([]);
+    const [errorMsg, setErrorMsg] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (editingTeam) {
+            setTeamName(editingTeam.teamName || '');
+            setDescription(editingTeam.description || '');
+            const ids = (editingTeam.teamMembers || []).map((m) =>
+                typeof m === 'object' ? m._id : m
+            );
+            setSelectedMembers(ids);
+            setErrorMsg('');
+        } else {
+            setTeamName('');
+            setDescription('');
+            setSelectedMembers([]);
+            setErrorMsg('');
+        }
+    }, [editingTeam]);
+
+    function toggleMember(userId) {
+        if (selectedMembers.includes(userId)) {
+            setSelectedMembers(selectedMembers.filter((id) => id !== userId));
+        } else {
+            setSelectedMembers([...selectedMembers, userId]);
+        }
+    }
+
+    async function handleSubmit(e) {
+        e.preventDefault();
+        setErrorMsg('');
+
+        if (!teamName.trim()) {
+            setErrorMsg('El nombre del equipo es obligatorio');
+            return;
+        }
+
+        setSaving(true);
+        try {
+            await onSave({
+                teamName: teamName.trim(),
+                description: description.trim(),
+                teamMembers: selectedMembers
+            });
+            if (!editingTeam) {
+                setTeamName('');
+                setDescription('');
+                setSelectedMembers([]);
+            }
+        } catch (err) {
+            setErrorMsg(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <form onSubmit={handleSubmit} className="card p-4 mb-4">
+            <h5 className="mb-3">
+                {editingTeam ? 'Editar equipo' : 'Crear nuevo equipo'}
+            </h5>
+
+            {errorMsg && (
+                <div className="alert alert-danger py-2">{errorMsg}</div>
+            )}
+
+            <div className="row g-3">
+                <div className="col-md-5">
+                    <label className="form-label">Nombre del equipo *</label>
+                    <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Ej: Equipo Desarrollo Web"
+                        value={teamName}
+                        onChange={(e) => setTeamName(e.target.value)}
+                    />
+
+                    <label className="form-label mt-3">Descripcion</label>
+                    <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Especialidad o area del equipo"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                    />
+                </div>
+
+                <div className="col-md-7">
+                    <label className="form-label">
+                        Integrantes ({selectedMembers.length} seleccionados)
+                    </label>
+                    <div className="member-check-list">
+                        {users.length === 0 ? (
+                            <p className="text-muted small mb-0">No hay usuarios disponibles.</p>
+                        ) : (
+                            users.map((u) => (
+                                <div className="form-check py-1" key={u._id}>
+                                    <input
+                                        className="form-check-input"
+                                        type="checkbox"
+                                        id={`member-${u._id}`}
+                                        checked={selectedMembers.includes(u._id)}
+                                        onChange={() => toggleMember(u._id)}
+                                    />
+                                    <label className="form-check-label" htmlFor={`member-${u._id}`}>
+                                        {u.name} <span className="text-muted small">({u.email} - {u.role})</span>
+                                    </label>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            <div className="d-flex gap-2 mt-3">
+                <button type="submit" className="btn btn-primary" disabled={saving}>
+                    {saving ? 'Guardando...' : (editingTeam ? 'Guardar cambios' : 'Crear equipo')}
+                </button>
+                {editingTeam && (
+                    <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={onCancel}
+                    >
+                        Cancelar
+                    </button>
+                )}
+            </div>
+        </form>
+    );
+}
+
+export { TeamForm };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\components\TeamList.jsx ====================
+
+function TeamList({ teams, onEdit, onDelete }) {
+    if (teams.length === 0) {
+        return (
+            <div className="card p-4 text-center text-muted">
+                Todavia no hay equipos creados.
+            </div>
+        );
+    }
+
+    return (
+        <div className="card p-3">
+            <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Equipo</th>
+                            <th>Descripcion</th>
+                            <th>Integrantes</th>
+                            <th className="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {teams.map((team, index) => (
+                            <tr key={team._id}>
+                                <td>{index + 1}</td>
+                                <td className="fw-semibold">{team.teamName}</td>
+                                <td>{team.description || '-'}</td>
+                                <td>
+                                    {team.teamMembers && team.teamMembers.length > 0 ? (
+                                        <div className="d-flex flex-wrap gap-1">
+                                            {team.teamMembers.map((member) => (
+                                                <span
+                                                    key={member._id}
+                                                    className="badge bg-light text-dark border"
+                                                >
+                                                    {member.name} ({member.role})
+                                                </span>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <span className="text-muted">Sin miembros asignados</span>
+                                    )}
+                                </td>
+                                <td className="text-end">
+                                    <div className="d-inline-flex gap-2">
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-primary"
+                                            onClick={() => onEdit(team)}
+                                        >
+                                            Editar
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-danger"
+                                            onClick={() => onDelete(team._id)}
+                                        >
+                                            Eliminar
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+export { TeamList };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\context\AuthContext.jsx ====================
+
+import { createContext, useContext, useState, useEffect } from 'react';
+
+const AuthContext = createContext(null);
+
+function leerUsuarioLocal() {
+    try {
+        const guardado = localStorage.getItem('user');
+        return guardado ? JSON.parse(guardado) : null;
+    } catch {
+        return null;
+    }
+}
+
+export function AuthProvider({ children }) {
+    const [token, setToken] = useState(() => localStorage.getItem('token') || '');
+    const [user, setUser] = useState(leerUsuarioLocal);
+
+    // Si api.js detecta el token vencido cierro la sesion y PrivateRoute manda al login
+    useEffect(() => {
+        function handleExpirada() {
+            setToken('');
+            setUser(null);
+        }
+        window.addEventListener('sesion-expirada', handleExpirada);
+        return () => window.removeEventListener('sesion-expirada', handleExpirada);
+    }, []);
+
+    // Guardo el token y los datos del usuario al iniciar sesion
+    function loginSession(nuevoToken, datosUsuario) {
+        localStorage.setItem('token', nuevoToken);
+        localStorage.setItem('user', JSON.stringify(datosUsuario));
+        setToken(nuevoToken);
+        setUser(datosUsuario);
+    }
+
+    // Limpio el estado y el localStorage al cerrar sesion
+    function logoutSession() {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        setToken('');
+        setUser(null);
+    }
+
+    // Actualizo los datos del usuario en sesion cuando edita su perfil
+    function updateUserSession(datosActualizados) {
+        localStorage.setItem('user', JSON.stringify(datosActualizados));
+        setUser(datosActualizados);
+    }
+
+    const value = {
+        token,
+        user,
+        isAuthenticated: Boolean(token),
+        loginSession,
+        logoutSession,
+        updateUserSession
+    };
+
+    return (
+        <AuthContext.Provider value={value}>
+            {children}
+        </AuthContext.Provider>
+    );
+}
+
+export function useAuth() {
+    return useContext(AuthContext);
+}
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\services\api.js ====================
+
+const API_URL = 'http://localhost:3000/api';
+
+// Funcion central para hacer peticiones a la API enviando el token JWT
+async function apiFetch(endpoint, options = {}) {
+    const token = localStorage.getItem('token');
+
+    const headers = {
+        'Content-Type': 'application/json; charset=UTF-8',
+        ...(options.headers || {})
+    };
+
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
+    const config = {
+        ...options,
+        headers
+    };
+
+    const response = await fetch(`${API_URL}${endpoint}`, config);
+    const json = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        // Si el token expiro o es invalido limpio la sesion local
+        // (un 403 por falta de permisos no cierra la sesion)
+        const tokenVencido = response.status === 401 || json.msg === 'Token invalido o expirado';
+        if (tokenVencido && endpoint !== '/users/login') {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            // Aviso al AuthContext que la sesion vencio
+            window.dispatchEvent(new Event('sesion-expirada'));
+        }
+        throw new Error(json.msg || 'Error en la comunicacion con el servidor');
+    }
+
+    return json;
+}
+
+export { apiFetch, API_URL };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\services\projectService.js ====================
+
+import { apiFetch } from './api';
+
+export function getProjects(statusFilter = '') {
+    const query = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
+    return apiFetch(`/projects${query}`);
+}
+
+export function getProjectById(id) {
+    return apiFetch(`/projects/${id}`);
+}
+
+export function createProject(data) {
+    return apiFetch('/projects', {
+        method: 'POST',
+        body: JSON.stringify(data)
+    });
+}
+
+export function updateProject(id, data) {
+    return apiFetch(`/projects/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data)
+    });
+}
+
+export function deleteProject(id) {
+    return apiFetch(`/projects/${id}`, {
+        method: 'DELETE'
+    });
+}
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\services\taskService.js ====================
+
+import { apiFetch } from './api';
+
+export function getTasksByProject(projectId) {
+    return apiFetch(`/projects/${projectId}/tasks`);
+}
+
+export function createTask(data) {
+    return apiFetch('/tasks', {
+        method: 'POST',
+        body: JSON.stringify(data)
+    });
+}
+
+export function updateTask(id, data) {
+    return apiFetch(`/tasks/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data)
+    });
+}
+
+export function deleteTask(id) {
+    return apiFetch(`/tasks/${id}`, {
+        method: 'DELETE'
+    });
+}
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\services\teamService.js ====================
+
+import { apiFetch } from './api';
+
+export function getTeams() {
+    return apiFetch('/teams');
+}
+
+export function getTeamById(id) {
+    return apiFetch(`/teams/${id}`);
+}
+
+export function createTeam(data) {
+    return apiFetch('/teams', {
+        method: 'POST',
+        body: JSON.stringify(data)
+    });
+}
+
+export function updateTeam(id, data) {
+    return apiFetch(`/teams/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data)
+    });
+}
+
+export function deleteTeam(id) {
+    return apiFetch(`/teams/${id}`, {
+        method: 'DELETE'
+    });
+}
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\services\userService.js ====================
+
+import { apiFetch } from './api';
+
+export function loginUser(credentials) {
+    return apiFetch('/users/login', {
+        method: 'POST',
+        body: JSON.stringify(credentials)
+    });
+}
+
+export function registerUser(data) {
+    return apiFetch('/users/register', {
+        method: 'POST',
+        body: JSON.stringify(data)
+    });
+}
+
+export function getUsers() {
+    return apiFetch('/users');
+}
+
+export function getUserById(id) {
+    return apiFetch(`/users/${id}`);
+}
+
+export function updateUser(id, data) {
+    return apiFetch(`/users/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data)
+    });
+}
+
+export function deleteUser(id) {
+    return apiFetch(`/users/${id}`, {
+        method: 'DELETE'
+    });
+}
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\views\AccountView.jsx ====================
+
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Nav } from '../components/Nav';
+import { Footer } from '../components/Footer';
+import { useAuth } from '../context/AuthContext';
+import { updateUser, deleteUser } from '../services/userService';
+
+function AccountView() {
+    const { user, updateUserSession, logoutSession } = useAuth();
+    const navigate = useNavigate();
+
+    const [name, setName] = useState(user ? user.name : '');
+    const [role, setRole] = useState(user ? user.role : 'Programador');
+    const [password, setPassword] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+    const [successMsg, setSuccessMsg] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    async function handleUpdate(e) {
+        e.preventDefault();
+        setErrorMsg('');
+        setSuccessMsg('');
+
+        if (!name.trim() || !role.trim()) {
+            setErrorMsg('El nombre y el rol no pueden estar vacios');
+            return;
+        }
+
+        if (password && password.length < 6) {
+            setErrorMsg('La nueva contraseÃ±a debe tener al menos 6 caracteres');
+            return;
+        }
+
+        setSaving(true);
+        try {
+            const payload = {
+                name: name.trim(),
+                role: role.trim()
+            };
+            if (password) {
+                payload.password = password;
+            }
+
+            const resp = await updateUser(user._id, payload);
+            updateUserSession({
+                _id: resp.data._id,
+                name: resp.data.name,
+                email: resp.data.email,
+                role: resp.data.role
+            });
+            setPassword('');
+            setSuccessMsg('Datos de tu cuenta actualizados');
+        } catch (err) {
+            setErrorMsg(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handleDeleteAccount() {
+        if (!window.confirm('Â¿Seguro que queres eliminar tu cuenta de usuario? Esta accion no se puede deshacer.')) {
+            return;
+        }
+        try {
+            await deleteUser(user._id);
+            logoutSession();
+            navigate('/register');
+        } catch (err) {
+            setErrorMsg(err.message);
+        }
+    }
+
+    return (
+        <div className="app-wrapper">
+            <Nav />
+            <main className="container main-content">
+                <div className="row justify-content-center">
+                    <div className="col-md-6">
+                        <div className="card p-4">
+                            <h3 className="mb-3">Perfil de Usuario</h3>
+
+                            {errorMsg && (
+                                <div className="alert alert-danger py-2">{errorMsg}</div>
+                            )}
+                            {successMsg && (
+                                <div className="alert alert-success py-2">{successMsg}</div>
+                            )}
+
+                            <form onSubmit={handleUpdate}>
+                                <label className="form-label">Email (no editable)</label>
+                                <input
+                                    type="email"
+                                    className="form-control mb-3"
+                                    value={user ? user.email : ''}
+                                    disabled
+                                />
+
+                                <label className="form-label">Nombre completo</label>
+                                <input
+                                    type="text"
+                                    className="form-control mb-3"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                />
+
+                                <label className="form-label">Rol profesional</label>
+                                <select
+                                    className="form-select mb-3"
+                                    value={role}
+                                    onChange={(e) => setRole(e.target.value)}
+                                >
+                                    <option value="Programador">Programador</option>
+                                    <option value="DiseÃ±ador UX/UI">DiseÃ±ador UX/UI</option>
+                                    <option value="Project Manager">Project Manager</option>
+                                    <option value="QA Tester">QA Tester</option>
+                                    <option value="Analista">Analista</option>
+                                </select>
+
+                                <label className="form-label">
+                                    Nueva contraseÃ±a <span className="text-muted small">(opcional)</span>
+                                </label>
+                                <input
+                                    type="password"
+                                    className="form-control mb-3"
+                                    placeholder="Dejar en blanco para mantener la actual"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                />
+
+                                <button
+                                    type="submit"
+                                    className="btn btn-primary w-100"
+                                    disabled={saving}
+                                >
+                                    {saving ? 'Guardando...' : 'Actualizar mis datos'}
+                                </button>
+                            </form>
+
+                            <hr className="my-4" />
+
+                            <div className="d-flex justify-content-between align-items-center">
+                                <span className="text-muted small">Eliminar mi cuenta del sistema</span>
+                                <button
+                                    type="button"
+                                    onClick={handleDeleteAccount}
+                                    className="btn btn-outline-danger btn-sm"
+                                >
+                                    Eliminar cuenta
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
+export { AccountView };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\views\HomeView.jsx ====================
+
+import { useState, useEffect } from 'react';
+import { Nav } from '../components/Nav';
+import { Footer } from '../components/Footer';
+import { ProjectForm } from '../components/ProjectForm';
+import { ProjectList } from '../components/ProjectList';
+import {
+    getProjects,
+    createProject,
+    updateProject,
+    deleteProject
+} from '../services/projectService';
+import { getTeams } from '../services/teamService';
+
+function HomeView() {
+    const [projects, setProjects] = useState([]);
+    const [teams, setTeams] = useState([]);
+    const [editingProject, setEditingProject] = useState(null);
+    const [searchText, setSearchText] = useState('');
+    const [statusFilter, setStatusFilter] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [feedback, setFeedback] = useState('');
+
+    useEffect(() => {
+        cargarDatos();
+    }, []);
+
+    async function cargarDatos() {
+        setLoading(true);
+        try {
+            const [projResp, teamsResp] = await Promise.all([
+                getProjects(),
+                getTeams()
+            ]);
+            setProjects(projResp.data || []);
+            setTeams(teamsResp.data || []);
+        } catch (err) {
+            setFeedback(err.message);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function handleSaveProject(projectData) {
+        setFeedback('');
+        if (editingProject) {
+            const resp = await updateProject(editingProject._id, projectData);
+            setProjects(projects.map((p) => (p._id === editingProject._id ? resp.data : p)));
+            setEditingProject(null);
+            setFeedback('Proyecto actualizado correctamente');
+        } else {
+            const resp = await createProject(projectData);
+            setProjects([resp.data, ...projects]);
+            setFeedback('Proyecto creado correctamente');
+        }
+    }
+
+    async function handleDeleteProject(projectId) {
+        if (!window.confirm('Â¿Seguro que queres eliminar este proyecto y todas sus tareas?')) {
+            return;
+        }
+        try {
+            await deleteProject(projectId);
+            setProjects(projects.filter((p) => p._id !== projectId));
+            if (editingProject && editingProject._id === projectId) {
+                setEditingProject(null);
+            }
+            setFeedback('Proyecto eliminado');
+        } catch (err) {
+            setFeedback(err.message);
+        }
+    }
+
+    // Filtro por buscador y por estado
+    const proyectosFiltrados = projects.filter((p) => {
+        const coincideTexto =
+            p.name.toLowerCase().includes(searchText.toLowerCase()) ||
+            p.description.toLowerCase().includes(searchText.toLowerCase());
+        const coincideEstado = statusFilter ? p.projectStatus === statusFilter : true;
+        return coincideTexto && coincideEstado;
+    });
+
+    const totalPendientes = projects.filter((p) => p.projectStatus === 'Pendiente').length;
+    const totalEnCurso = projects.filter((p) => p.projectStatus === 'En curso').length;
+    const totalCerrados = projects.filter((p) => p.projectStatus === 'Cerrado').length;
+
+    return (
+        <div className="app-wrapper">
+            <Nav />
+            <main className="container main-content">
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                    <h2 className="mb-0">Panel de Proyectos</h2>
+                </div>
+
+                <div className="row g-3 mb-4">
+                    <div className="col-md-4">
+                        <div className="stat-box">
+                            <div className="text-muted small">Pendientes</div>
+                            <div className="fs-4 fw-bold text-warning">{totalPendientes}</div>
+                        </div>
+                    </div>
+                    <div className="col-md-4">
+                        <div className="stat-box">
+                            <div className="text-muted small">En curso</div>
+                            <div className="fs-4 fw-bold text-primary">{totalEnCurso}</div>
+                        </div>
+                    </div>
+                    <div className="col-md-4">
+                        <div className="stat-box">
+                            <div className="text-muted small">Cerrados</div>
+                            <div className="fs-4 fw-bold text-success">{totalCerrados}</div>
+                        </div>
+                    </div>
+                </div>
+
+                {feedback && (
+                    <div className="alert alert-info py-2">{feedback}</div>
+                )}
+
+                <ProjectForm
+                    teams={teams}
+                    editingProject={editingProject}
+                    onSave={handleSaveProject}
+                    onCancel={() => setEditingProject(null)}
+                />
+
+                <div className="card p-3 mb-3">
+                    <div className="row g-2 align-items-center">
+                        <div className="col-md-8">
+                            <input
+                                type="text"
+                                className="form-control"
+                                placeholder="Buscar proyecto por nombre o descripcion..."
+                                value={searchText}
+                                onChange={(e) => setSearchText(e.target.value)}
+                            />
+                        </div>
+                        <div className="col-md-4">
+                            <select
+                                className="form-select"
+                                value={statusFilter}
+                                onChange={(e) => setStatusFilter(e.target.value)}
+                            >
+                                <option value="">Todos los estados</option>
+                                <option value="Pendiente">Pendiente</option>
+                                <option value="En curso">En curso</option>
+                                <option value="Cerrado">Cerrado</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                {loading ? (
+                    <div className="card p-4 text-center">Cargando proyectos...</div>
+                ) : (
+                    <ProjectList
+                        projects={proyectosFiltrados}
+                        onEdit={(proj) => setEditingProject(proj)}
+                        onDelete={handleDeleteProject}
+                    />
+                )}
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
+export { HomeView };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\views\LoginView.jsx ====================
+
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Nav } from '../components/Nav';
+import { Footer } from '../components/Footer';
+import { loginUser } from '../services/userService';
+import { useAuth } from '../context/AuthContext';
+
+function LoginView() {
+    const { isAuthenticated, loginSession } = useAuth();
+    const navigate = useNavigate();
+
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    if (isAuthenticated) {
+        return <Navigate to="/" replace />;
+    }
+
+    async function handlerLogin(e) {
+        e.preventDefault();
+        setErrorMsg('');
+
+        if (!email.trim() || !password) {
+            setErrorMsg('Completa email y contraseÃ±a para ingresar');
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const resp = await loginUser({ email: email.trim(), password });
+            loginSession(resp.token, resp.user);
+            navigate('/');
+        } catch (err) {
+            setErrorMsg(err.message);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <div className="app-wrapper">
+            <Nav />
+            <main className="container main-content">
+                <div className="row justify-content-center mt-4">
+                    <div className="col-md-5">
+                        <form onSubmit={handlerLogin} className="card p-4">
+                            <h3 className="mb-3 text-center">Ingresar a mi cuenta</h3>
+
+                            {errorMsg && (
+                                <div className="alert alert-danger py-2">{errorMsg}</div>
+                            )}
+
+                            <label className="form-label">Email</label>
+                            <input
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="form-control mb-3"
+                                type="email"
+                                placeholder="correo@ejemplo.com"
+                            />
+
+                            <label className="form-label">ContraseÃ±a</label>
+                            <input
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="form-control mb-3"
+                                type="password"
+                                placeholder="Tu contraseÃ±a"
+                            />
+
+                            <button
+                                className="btn btn-success w-100 mt-1"
+                                type="submit"
+                                disabled={loading}
+                            >
+                                {loading ? 'Ingresando...' : 'Ingresar'}
+                            </button>
+
+                            <p className="text-center mt-3 mb-0 small">
+                                Â¿No tenes cuenta? <Link to="/register">Crear cuenta</Link>
+                            </p>
+                        </form>
+                    </div>
+                </div>
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
+export { LoginView };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\views\NotFoundView.jsx ====================
+
+import { Link } from 'react-router-dom';
+
+function NotFoundView() {
+    return (
+        <div className="container mt-5 text-center">
+            <div className="card p-5 mx-auto" style={{ maxWidth: '500px' }}>
+                <h2 className="text-danger mb-3">404 - Recurso no encontrado</h2>
+                <p className="text-muted">La pagina que estas buscando no existe.</p>
+                <Link to="/" className="btn btn-primary mt-2">
+                    Volver al inicio
+                </Link>
+            </div>
+        </div>
+    );
+}
+
+export { NotFoundView };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\views\ProjectTasksView.jsx ====================
+
+import { useState, useEffect } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Nav } from '../components/Nav';
+import { Footer } from '../components/Footer';
+import { TaskForm } from '../components/TaskForm';
+import { TaskList } from '../components/TaskList';
+import { getProjectById } from '../services/projectService';
+import {
+    getTasksByProject,
+    createTask,
+    updateTask,
+    deleteTask
+} from '../services/taskService';
+
+function ProjectTasksView() {
+    const { id } = useParams();
+
+    const [project, setProject] = useState(null);
+    const [tasks, setTasks] = useState([]);
+    const [editingTask, setEditingTask] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [errorMsg, setErrorMsg] = useState('');
+    const [feedback, setFeedback] = useState('');
+
+    // Paso [id] en las dependencias para que cargue solo al abrir o cambiar de proyecto
+    useEffect(() => {
+        async function fetchData() {
+            setLoading(true);
+            setErrorMsg('');
+            try {
+                const [projResp, tasksResp] = await Promise.all([
+                    getProjectById(id),
+                    getTasksByProject(id)
+                ]);
+                setProject(projResp.data);
+                setTasks(tasksResp.data || []);
+            } catch (err) {
+                setErrorMsg(err.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        fetchData();
+    }, [id]);
+
+    async function handleSaveTask(taskData) {
+        setFeedback('');
+        if (editingTask) {
+            const resp = await updateTask(editingTask._id, taskData);
+            setTasks(tasks.map((t) => (t._id === editingTask._id ? resp.data : t)));
+            setEditingTask(null);
+            setFeedback('Tarea actualizada');
+        } else {
+            const resp = await createTask({ ...taskData, projectId: id });
+            setTasks([resp.data, ...tasks]);
+            setFeedback('Tarea agregada al proyecto');
+        }
+    }
+
+    async function handleStatusChange(taskId, newStatus) {
+        try {
+            const resp = await updateTask(taskId, { taskStatus: newStatus });
+            setTasks(tasks.map((t) => (t._id === taskId ? resp.data : t)));
+        } catch (err) {
+            setFeedback(err.message);
+        }
+    }
+
+    async function handleDeleteTask(taskId) {
+        if (!window.confirm('Â¿Seguro que queres eliminar esta tarea?')) {
+            return;
+        }
+        try {
+            await deleteTask(taskId);
+            setTasks(tasks.filter((t) => t._id !== taskId));
+            if (editingTask && editingTask._id === taskId) {
+                setEditingTask(null);
+            }
+            setFeedback('Tarea eliminada');
+        } catch (err) {
+            setFeedback(err.message);
+        }
+    }
+
+    return (
+        <div className="app-wrapper">
+            <Nav />
+            <main className="container main-content">
+                <div className="mb-3">
+                    <Link to="/" className="btn btn-sm btn-outline-secondary">
+                        â† Volver a Proyectos
+                    </Link>
+                </div>
+
+                {loading ? (
+                    <div className="card p-4 text-center">Cargando tareas del proyecto...</div>
+                ) : errorMsg ? (
+                    <div className="alert alert-danger">{errorMsg}</div>
+                ) : (
+                    <>
+                        {project && (
+                            <div className="card p-4 mb-4">
+                                <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <h2 className="mb-1">{project.name}</h2>
+                                        <p className="text-muted mb-2">{project.description}</p>
+                                        <div className="small text-muted">
+                                            Equipo:{' '}
+                                            <strong>
+                                                {project.teamId ? project.teamId.teamName : 'Sin equipo asignado'}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                    <span className="badge bg-dark fs-6">{project.projectStatus}</span>
+                                </div>
+                            </div>
+                        )}
+
+                        {feedback && (
+                            <div className="alert alert-info py-2">{feedback}</div>
+                        )}
+
+                        <TaskForm
+                            editingTask={editingTask}
+                            onSave={handleSaveTask}
+                            onCancel={() => setEditingTask(null)}
+                        />
+
+                        <h4 className="mb-3">Tareas del proyecto ({tasks.length})</h4>
+                        <TaskList
+                            tasks={tasks}
+                            onStatusChange={handleStatusChange}
+                            onEdit={(task) => setEditingTask(task)}
+                            onDelete={handleDeleteTask}
+                        />
+                    </>
+                )}
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
+export { ProjectTasksView };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\views\RegisterView.jsx ====================
+
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Nav } from '../components/Nav';
+import { Footer } from '../components/Footer';
+import { registerUser } from '../services/userService';
+import { useAuth } from '../context/AuthContext';
+
+function RegisterView() {
+    const { isAuthenticated } = useAuth();
+    const navigate = useNavigate();
+
+    const [name, setName] = useState('');
+    const [email, setEmail] = useState('');
+    const [role, setRole] = useState('Programador');
+    const [pass1, setPass1] = useState('');
+    const [pass2, setPass2] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+    const [successMsg, setSuccessMsg] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    if (isAuthenticated) {
+        return <Navigate to="/" replace />;
+    }
+
+    async function handlerRegister(e) {
+        e.preventDefault();
+        setErrorMsg('');
+        setSuccessMsg('');
+
+        if (!name.trim() || !email.trim() || !role.trim() || !pass1 || !pass2) {
+            setErrorMsg('Todos los campos son obligatorios');
+            return;
+        }
+
+        if (pass1.length < 6) {
+            setErrorMsg('La contraseÃ±a debe tener al menos 6 caracteres');
+            return;
+        }
+
+        // Valido que las dos contraseÃ±as coincidan antes de guardar
+        if (pass1 !== pass2) {
+            setErrorMsg('Las contraseÃ±as ingresadas no coinciden');
+            return;
+        }
+
+        setLoading(true);
+        try {
+            await registerUser({
+                name: name.trim(),
+                email: email.trim(),
+                role: role.trim(),
+                password: pass1
+            });
+            setSuccessMsg('Cuenta creada con exito. Redirigiendo al login...');
+            setTimeout(() => navigate('/login'), 1200);
+        } catch (err) {
+            setErrorMsg(err.message);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <div className="app-wrapper">
+            <Nav />
+            <main className="container main-content">
+                <div className="row justify-content-center mt-3">
+                    <div className="col-md-6">
+                        <form onSubmit={handlerRegister} className="card p-4">
+                            <h3 className="mb-3 text-center">Crear cuenta</h3>
+
+                            {errorMsg && (
+                                <div className="alert alert-danger py-2">{errorMsg}</div>
+                            )}
+                            {successMsg && (
+                                <div className="alert alert-success py-2">{successMsg}</div>
+                            )}
+
+                            <label className="form-label">Nombre completo</label>
+                            <input
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                className="form-control mb-3"
+                                type="text"
+                                placeholder="Ej: Andres Tombel"
+                            />
+
+                            <label className="form-label">Email</label>
+                            <input
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="form-control mb-3"
+                                type="email"
+                                placeholder="correo@ejemplo.com"
+                            />
+
+                            <label className="form-label">Rol profesional</label>
+                            <select
+                                value={role}
+                                onChange={(e) => setRole(e.target.value)}
+                                className="form-select mb-3"
+                            >
+                                <option value="Programador">Programador</option>
+                                <option value="DiseÃ±ador UX/UI">DiseÃ±ador UX/UI</option>
+                                <option value="Project Manager">Project Manager</option>
+                                <option value="QA Tester">QA Tester</option>
+                                <option value="Analista">Analista</option>
+                            </select>
+
+                            <div className="row">
+                                <div className="col-md-6">
+                                    <label className="form-label">ContraseÃ±a</label>
+                                    <input
+                                        value={pass1}
+                                        onChange={(e) => setPass1(e.target.value)}
+                                        className="form-control mb-3"
+                                        type="password"
+                                        placeholder="Minimo 6 caracteres"
+                                    />
+                                </div>
+                                <div className="col-md-6">
+                                    <label className="form-label">Repetir contraseÃ±a</label>
+                                    <input
+                                        value={pass2}
+                                        onChange={(e) => setPass2(e.target.value)}
+                                        className="form-control mb-3"
+                                        type="password"
+                                        placeholder="Repeti la contraseÃ±a"
+                                    />
+                                </div>
+                            </div>
+
+                            <button
+                                className="btn btn-success w-100 mt-1"
+                                type="submit"
+                                disabled={loading}
+                            >
+                                {loading ? 'Registrando...' : 'Registrarme'}
+                            </button>
+
+                            <p className="text-center mt-3 mb-0 small">
+                                Â¿Ya tenes cuenta? <Link to="/login">Ingresar</Link>
+                            </p>
+                        </form>
+                    </div>
+                </div>
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
+export { RegisterView };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\views\TeamsView.jsx ====================
+
+import { useState, useEffect } from 'react';
+import { Nav } from '../components/Nav';
+import { Footer } from '../components/Footer';
+import { TeamForm } from '../components/TeamForm';
+import { TeamList } from '../components/TeamList';
+import {
+    getTeams,
+    createTeam,
+    updateTeam,
+    deleteTeam
+} from '../services/teamService';
+import { getUsers } from '../services/userService';
+
+function TeamsView() {
+    const [teams, setTeams] = useState([]);
+    const [users, setUsers] = useState([]);
+    const [editingTeam, setEditingTeam] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [feedback, setFeedback] = useState('');
+
+    useEffect(() => {
+        async function fetchData() {
+            setLoading(true);
+            try {
+                const [teamsResp, usersResp] = await Promise.all([
+                    getTeams(),
+                    getUsers()
+                ]);
+                setTeams(teamsResp.data || []);
+                setUsers(usersResp.data || []);
+            } catch (err) {
+                setFeedback(err.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        fetchData();
+    }, []);
+
+    async function handleSaveTeam(teamData) {
+        setFeedback('');
+        if (editingTeam) {
+            const resp = await updateTeam(editingTeam._id, teamData);
+            setTeams(teams.map((t) => (t._id === editingTeam._id ? resp.data : t)));
+            setEditingTeam(null);
+            setFeedback('Equipo actualizado correctamente');
+        } else {
+            const resp = await createTeam(teamData);
+            setTeams([resp.data, ...teams]);
+            setFeedback('Equipo creado correctamente');
+        }
+    }
+
+    async function handleDeleteTeam(teamId) {
+        if (!window.confirm('Â¿Seguro que queres eliminar este equipo?')) {
+            return;
+        }
+        try {
+            await deleteTeam(teamId);
+            setTeams(teams.filter((t) => t._id !== teamId));
+            if (editingTeam && editingTeam._id === teamId) {
+                setEditingTeam(null);
+            }
+            setFeedback('Equipo eliminado');
+        } catch (err) {
+            setFeedback(err.message);
+        }
+    }
+
+    return (
+        <div className="app-wrapper">
+            <Nav />
+            <main className="container main-content">
+                <h2 className="mb-3">Equipos de Trabajo</h2>
+
+                {feedback && (
+                    <div className="alert alert-info py-2">{feedback}</div>
+                )}
+
+                <TeamForm
+                    users={users}
+                    editingTeam={editingTeam}
+                    onSave={handleSaveTeam}
+                    onCancel={() => setEditingTeam(null)}
+                />
+
+                {loading ? (
+                    <div className="card p-4 text-center">Cargando equipos...</div>
+                ) : (
+                    <TeamList
+                        teams={teams}
+                        onEdit={(team) => setEditingTeam(team)}
+                        onDelete={handleDeleteTeam}
+                    />
+                )}
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
+export { TeamsView };
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\App.css ====================
+
+body {
+    background-color: #f4f6f9;
+    color: #212529;
+    min-height: 100vh;
+}
+
+.app-wrapper {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.main-content {
+    flex: 1;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.card {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.status-badge {
+    font-size: 0.82rem;
+    padding: 0.35em 0.7em;
+}
+
+.member-check-list {
+    max-height: 190px;
+    overflow-y: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    padding: 0.6rem 0.85rem;
+    background-color: #fff;
+}
+
+.stat-box {
+    border-radius: 10px;
+    padding: 1rem;
+    text-align: center;
+    background-color: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\src\main.jsx ====================
+
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+
+import 'bootstrap/dist/css/bootstrap.min.css';
+import './App.css';
+
+import { AuthProvider } from './context/AuthContext';
+import { PrivateRoute } from './components/PrivateRoute';
+import { HomeView } from './views/HomeView';
+import { LoginView } from './views/LoginView';
+import { RegisterView } from './views/RegisterView';
+import { TeamsView } from './views/TeamsView';
+import { ProjectTasksView } from './views/ProjectTasksView';
+import { AccountView } from './views/AccountView';
+import { NotFoundView } from './views/NotFoundView';
+
+// Definicion de las rutas de la aplicacion
+const router = createBrowserRouter([
+    {
+        path: '/',
+        element: (
+            <PrivateRoute>
+                <HomeView />
+            </PrivateRoute>
+        ),
+        errorElement: <NotFoundView />
+    },
+    {
+        path: '/login',
+        element: <LoginView />
+    },
+    {
+        path: '/register',
+        element: <RegisterView />
+    },
+    {
+        path: '/teams',
+        element: (
+            <PrivateRoute>
+                <TeamsView />
+            </PrivateRoute>
+        )
+    },
+    {
+        path: '/project-tasks/:id',
+        element: (
+            <PrivateRoute>
+                <ProjectTasksView />
+            </PrivateRoute>
+        )
+    },
+    {
+        path: '/account',
+        element: (
+            <PrivateRoute>
+                <AccountView />
+            </PrivateRoute>
+        )
+    },
+    {
+        path: '*',
+        element: <NotFoundView />
+    }
+]);
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+
+root.render(
+    <React.StrictMode>
+        <AuthProvider>
+            <RouterProvider router={router} />
+        </AuthProvider>
+    </React.StrictMode>
+);
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\package.json ====================
+
+{
+  "name": "gestor-proyectos-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "bootstrap": "^5.3.2",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.20.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.2.1",
+    "vite": "^5.0.10"
+  }
+}
+
+==================== [FRONTEND] C:\Users\aftom\OneDrive\Documentos\Cursos\Davici\Cursada 2023\Aplicaciones Hibridas\final\frontend\vite.config.js ====================
+
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+    plugins: [react()],
+    server: {
+        port: 5173
+    }
+});
